@@ -71,7 +71,7 @@ const HojaLogo = ({ tactil }) => {
   const snap = useSnapshot(state);
   const [nombre, setNombre] = useState("");
   const [sinFondo, setSinFondo] = useState(true);
-  const [tolerancia, setTolerancia] = useState(30);
+  const [tolerancia, setTolerancia] = useState(14);
   const [procesando, setProcesando] = useState(false);
   const original = useRef(null); // imagen subida, sin tocar
   const token = useRef(0);

@@ -50,7 +50,7 @@ const cargarImagen = (src) =>
  * @param {string} dataURL
  * @param {number} tolerancia 0-100 (qué tan parecido al fondo debe ser un píxel para borrarlo)
  */
-export const quitarFondo = async (dataURL, tolerancia = 30) => {
+export const quitarFondo = async (dataURL, tolerancia = 14) => {
   const img = await cargarImagen(dataURL);
   const MAX = 1600;
   const esc = Math.min(1, MAX / Math.max(img.width, img.height));
