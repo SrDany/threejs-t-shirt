@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSnapshot } from "valtio";
 import { useProgress } from "@react-three/drei";
 
 import state from "../store";
-import { downloadCanvasToImage, reader } from "../config/helpers";
+import { downloadCanvasToImage, reader, quitarFondo } from "../config/helpers";
 import { COLORES } from "../config/colores";
 
 // Modelos disponibles
@@ -70,15 +70,43 @@ const Deslizador = ({ etiqueta, valor, base, min, max, paso, onChange }) => (
 const HojaLogo = ({ tactil }) => {
   const snap = useSnapshot(state);
   const [nombre, setNombre] = useState("");
+  const [sinFondo, setSinFondo] = useState(true);
+  const [tolerancia, setTolerancia] = useState(30);
+  const [procesando, setProcesando] = useState(false);
+  const original = useRef(null); // imagen subida, sin tocar
+  const token = useRef(0);
+
+  const aplicar = async (src, quitar, tol) => {
+    const mio = ++token.current;
+    setProcesando(true);
+    let res = src;
+    try {
+      if (quitar) res = await quitarFondo(src, tol);
+    } catch (err) {
+      console.error("No se pudo quitar el fondo", err);
+    }
+    if (mio !== token.current) return; // llegó una orden más nueva
+    state.logoDecal = res;
+    state.isLogoTexture = true;
+    setProcesando(false);
+  };
 
   const subir = (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     setNombre(f.name);
     reader(f).then((res) => {
-      state.logoDecal = res;
-      state.isLogoTexture = true;
+      original.current = res;
+      aplicar(res, sinFondo, tolerancia);
     });
+  };
+  const cambiarSinFondo = (v) => {
+    setSinFondo(v);
+    if (original.current) aplicar(original.current, v, tolerancia);
+  };
+  const cambiarTolerancia = (v) => {
+    setTolerancia(v);
+    if (original.current) aplicar(original.current, sinFondo, v);
   };
   const proporcional = (v) => {
     const r = state.logoScaleY / state.logoScaleX || 0.6;
@@ -93,7 +121,18 @@ const HojaLogo = ({ tactil }) => {
         <input id="fz-logo-archivo" type="file" accept="image/*" onChange={subir} />
         <button className="fz-btn" onClick={() => { state.logoPositionX = 0; state.logoPositionY = 0.04; }}>Centrar logo</button>
       </div>
-      <p className="fz-nota">{nombre || "Sube un PNG con fondo transparente para que se vea mejor."}</p>
+      <p className="fz-nota">{procesando ? "Quitando el fondo…" : nombre || "Sube tu imagen: el fondo se quita automáticamente."}</p>
+
+      <label className="fz-interruptor">
+        <input type="checkbox" checked={sinFondo} onChange={(e) => cambiarSinFondo(e.target.checked)} />
+        <span>Quitar fondo</span>
+      </label>
+      {sinFondo && (
+        <div className="fz-fila-slider">
+          <div className="fz-slider-txt"><span>Sensibilidad del borrado</span><b>{tolerancia}</b></div>
+          <input type="range" min="5" max="80" step="1" value={tolerancia} onChange={(e) => cambiarTolerancia(parseInt(e.target.value, 10))} />
+        </div>
+      )}
 
       <label className="fz-interruptor">
         <input type="checkbox" checked={snap.isLogoTexture} onChange={(e) => (state.isLogoTexture = e.target.checked)} />
